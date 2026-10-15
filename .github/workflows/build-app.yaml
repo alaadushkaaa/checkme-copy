@@ -1,36 +1,152 @@
-on: [push]
+name: Build and Test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-    build:
-        runs-on: ubuntu-latest
-        services:
-            postgres:
-                image: postgres:16.3
-                env:
-                    POSTGRES_USER: postgres
-                    POSTGRES_PASSWORD: password
-                    POSTGRES_DB: checkme
-                ports:
-                    - 5432:5432
-            mariadb:
-                image: mariadb:latest
-                env:
-                    MARIADB_ROOT_PASSWORD: password
-                    MARIADB_DATABASE: checkmedbcheck
-                ports:
-                  - 3306:3306
-        steps:
-            -   uses: actions/checkout@v4
-            -   uses: actions/setup-java@v4
-                with:
-                    java-version: '21'
-                    distribution: 'temurin'
+  kotlin-server:
+    name: kotlinServer build & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kotlinServer
 
-            -   name: Build
-                run: |
-                    export db_host=database
-                    cp app.properties.example app.properties
-                    chmod +x ./gradlew
-                    ./gradlew build -x test
-            -   name: Test
-                run: ./gradlew test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare app.properties
+        run: cp app.properties.example app.properties
+
+      - name: Build, test and collect coverage
+        run: ./gradlew build koverHtmlReport koverXmlReport --continue
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-server-reports-${{ github.run_number }}-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            kotlinServer/build/reports/tests
+            kotlinServer/build/test-results
+            kotlinServer/build/reports/kover
+            kotlinServer/build/reports/detekt
+            kotlinServer/build/reports/ktlint
+
+  kotlin-client:
+    name: kotlinClient e2e tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18.1
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ppassword
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare configs
+        run: |
+          cp kotlinServer/app.properties.example kotlinServer/app.properties
+          cp kotlinClient/webpack.config.d/app.properties.js.example kotlinClient/webpack.config.d/app.properties.js
+
+      - name: Run kotlinClient e2e tests
+        working-directory: kotlinClient
+        run: ./gradlew clientTest -Pbrowser=chrome -Pheadless=true --console=plain
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-client-reports-${{ github.run_number }}-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            kotlinClient/build/reports/tests
+            kotlinClient/build/test-results
+
+  prune-reports:
+    name: Prune old report artifacts
+    if: always() && github.event_name != 'pull_request'
+    needs: [kotlin-server, kotlin-client]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Keep only the latest report artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const keep = 5;
+            const prefixes = ['kotlin-server-reports-', 'kotlin-client-reports-'];
+            const { owner, repo } = context.repo;
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+
+            for (const prefix of prefixes) {
+              const reports = artifacts
+                .filter((artifact) => artifact.name.startsWith(prefix))
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+              for (const artifact of reports.slice(keep)) {
+                await github.rest.actions.deleteArtifact({
+                  owner,
+                  repo,
+                  artifact_id: artifact.id,
+                });
+                core.info(`Deleted old artifact: ${artifact.name}`);
+              }
+            }
