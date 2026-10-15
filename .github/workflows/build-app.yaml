@@ -1,0 +1,36 @@
+on: [push]
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16.3
+                env:
+                    POSTGRES_USER: postgres
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: checkme
+                ports:
+                    - 5432:5432
+            mariadb:
+                image: mariadb:latest
+                env:
+                    MARIADB_ROOT_PASSWORD: password
+                    MARIADB_DATABASE: checkmedbcheck
+                ports:
+                  - 3306:3306
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: actions/setup-java@v4
+                with:
+                    java-version: '21'
+                    distribution: 'temurin'
+
+            -   name: Build
+                run: |
+                    export db_host=database
+                    cp app.properties.example app.properties
+                    chmod +x ./gradlew
+                    ./gradlew build -x test
+            -   name: Test
+                run: ./gradlew test

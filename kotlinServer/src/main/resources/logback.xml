@@ -1,0 +1,42 @@
+﻿<configuration>
+    <property name="LOG_DIR" value="logs"/>
+
+    <appender name="DB_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/app.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/app.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <!-- Максимальный размер архива журнала 10 МБ -->
+            <maxFileSize>10MB</maxFileSize>
+            <!-- Максимальный общий объём архива 100 МБ -->
+            <totalSizeCap>100MB</totalSizeCap>
+            <!-- Хранить не более 60 дней -->
+            <maxHistory>60</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>
+                { "date": %date{ISO8601}, "threadName": %thread, "level": %-5level, "loggerName": %logger, "message": %message }%n
+            </pattern>
+        </encoder>
+    </appender>
+
+    <appender name="SERVER_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/server.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/server.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>10MB</maxFileSize>
+            <totalSizeCap>100MB</totalSizeCap>
+            <maxHistory>60</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="SERVER_LOGGER" level="INFO" additivity="false">
+        <appender-ref ref="SERVER_FILE"/>
+    </logger>
+
+    <root level="DEBUG">
+        <appender-ref ref="DB_FILE"/>
+    </root>
+</configuration>

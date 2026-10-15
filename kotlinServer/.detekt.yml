@@ -1,0 +1,15 @@
+config:
+  validation: true
+  warningsAsErrors: true
+
+complexity:
+  TooManyFunctions:
+    thresholdInFiles: 13
+    thresholdInInterfaces: 12
+
+style:
+  WildcardImport:
+    excludeImports:
+      - 'org.assertj.*'
+      - 'org.http4k.core.*'
+      - 'org.http4k.routing.*'

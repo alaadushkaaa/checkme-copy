@@ -1,0 +1,21 @@
+{
+    "name": "checkme_server",
+    "version": "0.1.0",
+    "type": "commonjs",
+    "private": true,
+    "dependencies": {
+        "argon2": "^0.29.1",
+        "cors": "^2.8.5",
+        "dotenv": "^16.0.2",
+        "express": "^4.18.1",
+        "formidable": "^2.0.1",
+        "jsonwebtoken": "^8.5.1",
+        "mongodb": "^4.9.0",
+        "mv": "^2.1.1"
+    },
+    "devDependencies": {
+        "eslint": "^8.24.0",
+        "eslint-config-airbnb-base": "^15.0.0",
+        "eslint-plugin-import": "^2.26.0"
+    }
+}

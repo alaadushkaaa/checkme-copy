@@ -1,0 +1,145 @@
+.main-page .TaskAdd {
+    align-items: stretch;
+}
+
+.main-page .TaskAdd > h2 {
+    margin: 0 0 1rem;
+    text-align: left;
+}
+
+.main-page .TaskAdd .separate-form-label {
+    display: block;
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.75rem;
+    font-weight: normal;
+    text-align: left;
+}
+
+.main-page .TaskAdd input[type="text"],
+.main-page .TaskAdd textarea,
+.main-page .TaskAdd trix-editor {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--color-surface);
+    border: var(--border);
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 1rem;
+}
+
+.main-page .TaskAdd textarea {
+    resize: none;
+    height: 10rem;
+}
+
+.main-page .TaskAdd trix-editor {
+    display: block;
+    min-height: 10rem;
+}
+
+.main-page .TaskAdd trix-toolbar {
+    display: block;
+    margin: 0 0 0.5rem;
+}
+
+.main-page .TaskAdd trix-toolbar .trix-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    border: 0;
+}
+
+.main-page .TaskAdd trix-toolbar .trix-button-group {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0;
+    border: 0;
+}
+
+.main-page .TaskAdd trix-toolbar .trix-button {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+    padding: 0;
+    border: var(--border);
+    border-radius: 0.5rem;
+    background-color: var(--color-surface);
+}
+
+.main-page .TaskAdd trix-toolbar .trix-button:hover {
+    background-color: rgba(137, 181, 222, 0.35);
+}
+
+.main-page .TaskAdd trix-toolbar .trix-active {
+    background-color: var(--color-secondary);
+}
+
+.main-page .TaskAdd trix-toolbar .trix-button-group-spacer {
+    flex: 1 1 auto;
+}
+
+.main-page .TaskAdd trix-toolbar .trix-button-group--file-tools {
+    display: none;
+}
+
+.main-page .TaskAdd label.btn {
+    display: block;
+    width: fit-content;
+    box-sizing: border-box;
+    margin: 0;
+    box-shadow: none;
+}
+
+.main-page .TaskAdd input[type="file"] {
+    display: none;
+}
+
+.main-page .TaskAdd .form-group {
+    display: block;
+    margin: 0;
+}
+
+.main-page .TaskAdd .form-label:empty {
+    display: none;
+}
+
+.main-page .TaskAdd .files-viewer {
+    margin: 0.5rem 0 0;
+}
+
+.main-page .TaskAdd .kv-radiogroup-container {
+    display: flex;
+    gap: 2rem;
+}
+
+.main-page .TaskAdd .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.main-page .TaskAdd .form-check-label {
+    font-size: 1rem;
+}
+
+.main-page .TaskAdd > .btn-primary {
+    align-self: flex-start;
+    margin-top: 1.5rem;
+}
+
+.main-page .TaskAdd .base-form .separate-form-label:first-child {
+    margin-top: 0;
+}
+
+.main-page .TaskAdd .base-form > button.btn {
+    display: block;
+    width: fit-content;
+    margin-top: 0.75rem;
+}
+
+.main-page .TaskAdd .base-form > .files-viewer {
+    display: block;
+    margin: 0.5rem 0 0;
+}
