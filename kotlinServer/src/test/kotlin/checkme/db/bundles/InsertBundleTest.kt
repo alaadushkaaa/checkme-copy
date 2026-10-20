@@ -32,7 +32,7 @@ class InsertBundleTest : TestcontainerSpec({ context ->
             bundleOperations.insertBundle(
                 bundleForInsert.name,
             ).shouldNotBeNull()
-//ergerg
+
         insertedBundle.name.shouldBe(bundleForInsert.name)
         insertedBundle.isActual.shouldBe(true)
     }
