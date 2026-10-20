@@ -31,7 +31,7 @@ class InsertBundleTest : TestcontainerSpec({ context ->
         val insertedBundle =
             bundleOperations.insertBundle(
                 bundleForInsert.name,
-            ).shouldBeNull()
+            ).shouldNotBeNull()
 
         insertedBundle.name.shouldBe(bundleForInsert.name)
         insertedBundle.isActual.shouldBe(true)
