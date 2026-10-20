@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   kotlin-server:
-    name: kotlinServer build & test
+    name: kotlinServer build and test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -51,9 +51,9 @@ jobs:
             kotlinServer/build/reports/ktlint
 
   kotlin-client:
-    name: kotlinClient e2e tests
+    name: kotlinClient tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18.1
@@ -95,7 +95,7 @@ jobs:
           cp kotlinServer/app.properties.example kotlinServer/app.properties
           cp kotlinClient/webpack.config.d/app.properties.js.example kotlinClient/webpack.config.d/app.properties.js
 
-      - name: Run kotlinClient e2e tests
+      - name: Run kotlinClient tests
         working-directory: kotlinClient
         run: ./gradlew clientTest -Pbrowser=chrome -Pheadless=true --console=plain
 
@@ -110,8 +110,8 @@ jobs:
             kotlinClient/build/reports/tests
             kotlinClient/build/test-results
 
-  prune-reports:
-    name: Prune old report artifacts
+  clean-reports:
+    name: Delete old report artifacts
     if: always() && github.event_name != 'pull_request'
     needs: [kotlin-server, kotlin-client]
     runs-on: ubuntu-latest

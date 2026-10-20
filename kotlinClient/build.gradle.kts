@@ -268,15 +268,15 @@ tasks.register("clientTest") {
                 val serverUrl = "http://localhost:$serverPort"
 
                 println("Waiting for server ($serverUrl) readiness")
-                if (!waitForServer(serverUrl, 600_000)) {
-                    throw GradleException("Server did not start within 600 seconds")
+                if (!waitForServer(serverUrl, 300_000)) {
+                    throw GradleException("Server did not start within 300 seconds")
                 }
                 println("Server is ready")
 
                 println("Waiting for Webpack compilation")
-                val isClientReady = clientReadyLatch.await(600, TimeUnit.SECONDS)
+                val isClientReady = clientReadyLatch.await(300, TimeUnit.SECONDS)
                 if (!isClientReady) {
-                    throw GradleException("Client did not compile successfully within 600 seconds")
+                    throw GradleException("Client did not compile successfully within 300 seconds")
                 }
                 println("Client is ready")
 
