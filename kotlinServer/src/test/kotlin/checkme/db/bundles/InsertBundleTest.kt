@@ -33,8 +33,8 @@ class InsertBundleTest : TestcontainerSpec({ context ->
                 bundleForInsert.name,
             ).shouldBeNull()
 
-//        insertedBundle.name.shouldBe(bundleForInsert.name)
-//        insertedBundle.isActual.shouldBe(true)
+        insertedBundle.name.shouldBe(bundleForInsert.name)
+        insertedBundle.isActual.shouldBe(true)
     }
 
     test("Valid bundle tasks can be inserted") {
