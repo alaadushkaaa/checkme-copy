@@ -20,7 +20,7 @@ import java.util.UUID
 
 val validName = "Иван"
 
-val validSurname = "Иванов"
+val validSurname = "Сидоров"
 
 val validLogin = "iivanov"
 
