@@ -92,7 +92,7 @@ tasks.withType<ShadowJar> {
         archiveBaseName = "checkme"
     }
 
-    if (!project.hasProperty("checkme")) exclude("checkme/**")
+    if (!project.hasProperty("checkme")) exclude("checkme-master/**")
 
     configurations = listOf(project.configurations["compileClasspath"])
 }
