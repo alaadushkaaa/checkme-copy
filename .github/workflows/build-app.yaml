@@ -33,6 +33,11 @@ jobs:
       - name: Prepare app.properties
         run: cp app.properties.example app.properties
 
+      - name: Setup Gradle with cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
       - name: Build, test and collect coverage
         run: ./gradlew build koverHtmlReport koverXmlReport --continue
 
@@ -95,6 +100,11 @@ jobs:
           cp kotlinServer/app.properties.example kotlinServer/app.properties
           cp kotlinClient/webpack.config.d/app.properties.js.example kotlinClient/webpack.config.d/app.properties.js
 
+      - name: Setup Gradle with cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
       - name: Run kotlinClient tests
         working-directory: kotlinClient
         run: ./gradlew clientTest -Pbrowser=chrome -Pheadless=true --console=plain
@@ -133,6 +143,7 @@ jobs:
             for (const prefix of prefixes) {
               const reports = artifacts
                 .filter((artifact) => artifact.name.startsWith(prefix))
+            
                 .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
               for (const artifact of reports.slice(keep)) {
