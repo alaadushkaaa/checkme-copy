@@ -1,0 +1,47 @@
+[Unit]
+Description=CheckMe server (http4k)
+After=network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=checkme
+Group=checkme
+
+# app.properties читается из текущего каталога, а каталог этот должен быть
+# постоянным (не внутри релиза). Из /opt/checkme/run пути "../solutions" и
+# "../tasks" в коде попадают в /opt/checkme/solutions и /opt/checkme/tasks.
+WorkingDirectory=/opt/checkme/run
+
+Environment=HOME=/opt/checkme
+Environment=MYSQL_HISTFILE=/dev/null
+EnvironmentFile=-/etc/checkme/checkme.env
+
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/checkme/current/server/checkme-all.jar
+
+Restart=on-failure
+RestartSec=10
+SuccessExitStatus=143
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=checkme
+
+# Ограничиваем то, что может сделать процесс (и код проверок студентов).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/opt/checkme/run /opt/checkme/solutions /opt/checkme/tasks
+
+[Install]
+WantedBy=multi-user.target

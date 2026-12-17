@@ -1,0 +1,13 @@
+[Unit]
+Description=Deploy the latest CheckMe release
+Documentation=https://github.com/alaadushkaaa/checkme-copy
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/checkme/deploy.env
+ExecStart=/opt/checkme/bin/checkme-deploy.sh
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=idle

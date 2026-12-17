@@ -1,0 +1,13 @@
+[Unit]
+Description=Nightly CheckMe deployment (02:00 Europe/Moscow)
+
+[Timer]
+# Время сервера не важно: часовой пояс указан явно.
+OnCalendar=*-*-* 02:00:00 Europe/Moscow
+# Если сервер был выключен в 02:00, деплой выполнится при следующей загрузке.
+Persistent=true
+AccuracySec=1min
+Unit=checkme-deploy.service
+
+[Install]
+WantedBy=timers.target
