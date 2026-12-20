@@ -1351,7 +1351,7 @@ enable_units() {
 }
 
 maybe_first_deploy() {
-    local code
+    local code ok=1
     if [[ "$RELEASE_OK" -ne 1 ]]; then
         say "Релизов на GitHub пока нет. Когда CI опубликует релиз, запустите: sudo systemctl start checkme-deploy.service"
         return 0
@@ -1366,6 +1366,7 @@ maybe_first_deploy() {
             say "Сервис $SERVICE_NAME запущен."
         else
             warn "Сервис $SERVICE_NAME не активен. Смотрите: journalctl -u $SERVICE_NAME -n 100"
+            ok=0
         fi
         code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 \
             "http://127.0.0.1:${WEB_PORT}/health" 2>/dev/null || true)
@@ -1373,13 +1374,18 @@ maybe_first_deploy() {
             say "Health-check /health отвечает (HTTP $code) — сервер поднялся."
         else
             warn "Health-check /health не отвечает (код ${code:-000}). Смотрите логи."
+            ok=0
         fi
     else
         warn "Первый деплой завершился с ошибкой."
         say "Посмотрите: journalctl -u checkme-deploy -n 100 --no-pager"
         say "И: journalctl -u $SERVICE_NAME -n 100 --no-pager"
+        ok=0
     fi
-    return 0
+    if [[ "$ok" -eq 1 ]]; then
+        return 0
+    fi
+    return 1
 }
 
 write_install_report() {
@@ -1487,9 +1493,16 @@ main() {
     write_mycnf
     install_units_and_script
     enable_units
-    maybe_first_deploy
+    local first_deploy_failed=0
+    if ! maybe_first_deploy; then
+        first_deploy_failed=1
+    fi
     write_install_report
     print_summary
+    if [[ "$first_deploy_failed" -ne 0 ]]; then
+        return 1
+    fi
+    return 0
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
