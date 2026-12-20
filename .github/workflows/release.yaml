@@ -1,4 +1,5 @@
-# workflow собирает артефакты и публикует GitHub Release. Сервер сам забирает свежий релиз по своему таймеру в 02:00.
+# Публикует уже проверенный и собранный в Build and Test артефакт.
+# Никакой код из репозитория здесь не собирается и не исполняется.
 name: Release
 on:
   workflow_run:
@@ -7,6 +8,7 @@ on:
     branches: [master]
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -15,56 +17,35 @@ concurrency:
 
 jobs:
   release:
-    name: Build and publish release
+    name: Publish release
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'master'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout tested commit
-        uses: actions/checkout@v6
+      - name: Download tested release artifact
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          persist-credentials: false
+          name: checkme-release-${{ github.event.workflow_run.id }}
+          path: stage
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Setup Gradle with cache
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Prepare build configs
-        run: |
-          cp kotlinServer/app.properties.example kotlinServer/app.properties
-          cat > kotlinClient/webpack.config.d/app.properties.js <<'EOF'
-          const server_url = '/api/';
-          const client_port = 8080;
-          EOF
-
-      - name: Build server
-        working-directory: kotlinServer
-        run: ./gradlew shadowJar -x test --console=plain
-
-      - name: Build client
-        working-directory: kotlinClient
-        run: ./gradlew assemble --console=plain
-
-      - name: Verify artifacts
+      - name: Verify release artifact
         run: |
           set -euo pipefail
-          JAR=kotlinServer/build/libs/checkme-all.jar
-          DIST=kotlinClient/build/dist/js/productionExecutable
+          JAR=stage/server/checkme-all.jar
+          DIST=stage/client
 
           test -s "$JAR"
           test -s "$DIST/index.html"
           test -s "$DIST/main.bundle.js"
-          
+          test -s stage/VERSION
+
           unzip -l "$JAR" | grep -F 'checkme/ServerKt.class' >/dev/null
           unzip -p "$JAR" META-INF/services/java.sql.Driver \
             | grep -F 'org.postgresql.Driver' >/dev/null
@@ -73,7 +54,7 @@ jobs:
 
           echo "Artifacts OK"
 
-      - name: Release
+      - name: Create release archive
         id: stage
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
@@ -82,15 +63,12 @@ jobs:
           TAG="release-$(date -u +%Y%m%d)-${SHA:0:7}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-          mkdir -p stage/server stage/client
-          cp kotlinServer/build/libs/checkme-all.jar stage/server/
-          cp -a kotlinClient/build/dist/js/productionExecutable/. stage/client/
-
-          cat > stage/VERSION <<EOF
-          tag=$TAG
-          commit=$SHA
-          built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          EOF
+          if [[ -f stage/VERSION ]]; then
+            { printf 'tag=%s\n' "$TAG"; cat stage/VERSION; } > stage/VERSION.new
+            mv stage/VERSION.new stage/VERSION
+          else
+            printf 'tag=%s\n' "$TAG" > stage/VERSION
+          fi
 
           tar -czf "checkme-${TAG}.tar.gz" -C stage .
           sha256sum "checkme-${TAG}.tar.gz" > "checkme-${TAG}.tar.gz.sha256"
@@ -101,13 +79,14 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           set -euo pipefail
           TAG="${{ steps.stage.outputs.tag }}"
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
             echo "Release $TAG already exists; nothing to do."
             exit 0
           fi
@@ -115,6 +94,7 @@ jobs:
           gh release create "$TAG" \
             "checkme-${TAG}.tar.gz" \
             "checkme-${TAG}.tar.gz.sha256" \
+            --repo "$GH_REPO" \
             --target "$SHA" \
             --title "CheckMe $TAG" \
             --notes "Automated release for commit $SHA. CI run: $RUN_URL"

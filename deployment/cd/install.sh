@@ -6,7 +6,7 @@
 #   * проверяет зависимости (Java 21, curl, jq, tar, unzip, mysql-клиент, python3);
 #   * спрашивает каталог установки, репозиторий и токен GitHub, порт, время деплоя;
 #   * настраивает подключение к существующим PostgreSQL/MariaDB либо запускает
-#     Docker-контейнеры (только если контейнера ещё нет; ничего не удаляет);
+#     Docker-контейнеры (только если контейнера ещё нет);
 #   * создаёт пользователя checkme, каталоги, app.properties и deploy.env;
 #   * устанавливает systemd-юниты и таймер, делает первый деплой по желанию.
 #
@@ -20,7 +20,7 @@ CONFIG_DIR="/etc/checkme"
 SERVICE_NAME="checkme"
 APP_USER="checkme"
 DEFAULT_APP_DIR="/opt/checkme"
-PG_IMAGE="postgres:16.3"
+PG_IMAGE="postgres:18.1"
 MARIADB_IMAGE="mariadb:11"
 
 # значения, которые заполняет диалог
@@ -309,7 +309,7 @@ detect_repo_from_git() {
 
 require_source_files() {
     local f
-    for f in checkme-deploy.sh checkme.service checkme-deploy.service checkme-deploy.timer; do
+    for f in checkme-deploy.sh checkme-wait-db.sh checkme.service checkme-deploy.service checkme-deploy.timer; do
         [[ -f "$SCRIPT_DIR/$f" ]] || die "Рядом с install.sh нет файла $f. Запускайте установщик из каталога deployment/cd."
     done
 }
@@ -538,7 +538,7 @@ check_tcp() {
 port_in_use() {
     local port="$1"
     if command -v ss >/dev/null 2>&1; then
-        if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -Eq "[:.]${port}$"; then
+        if ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E "[:.]${port}$" >/dev/null; then
             return 0
         fi
         return 1
@@ -547,18 +547,24 @@ port_in_use() {
 }
 
 github_api() {
-    local path="$1" out="$2" code
+    local path="$1" out="$2" code cfg=""
+    local -a curl_args=(
+        -sS -o "$out" -w '%{http_code}'
+        -H 'Accept: application/vnd.github+json'
+        -H 'X-GitHub-Api-Version: 2022-11-28'
+    )
     if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-        code=$(curl -sS -o "$out" -w '%{http_code}' \
-            -H 'Accept: application/vnd.github+json' \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-            "https://api.github.com/${path}" 2>/dev/null || true)
-    else
-        code=$(curl -sS -o "$out" -w '%{http_code}' \
-            -H 'Accept: application/vnd.github+json' \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            "https://api.github.com/${path}" 2>/dev/null || true)
+        if [[ -n "${TMP_DIR:-}" ]]; then
+            cfg="$TMP_DIR/github-curl-auth.conf"
+        else
+            cfg="$(mktemp)"
+        fi
+        (umask 077; printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN" > "$cfg")
+        curl_args+=(--config "$cfg")
+    fi
+    code=$(curl "${curl_args[@]}" "https://api.github.com/${path}" 2>/dev/null || true)
+    if [[ -n "$cfg" ]]; then
+        rm -f "$cfg"
     fi
     printf '%s\n' "${code:-000}"
 }
@@ -1010,6 +1016,18 @@ configure_docker_db() {
     verify_db_connections
 }
 
+postgres_supports_uuidv7() {
+    if [[ -n "$PG_CONTAINER" ]] && command -v docker >/dev/null 2>&1; then
+        PGPASSWORD="$PG_PASS" docker exec -e PGPASSWORD "$PG_CONTAINER" \
+            psql -h 127.0.0.1 -U "$PG_USER" -d "$PG_BASE" -tAc 'SELECT uuidv7()' >/dev/null 2>&1
+    elif command -v psql >/dev/null 2>&1; then
+        PGPASSWORD="$PG_PASS" PGCONNECT_TIMEOUT=5 psql -h "$PG_HOST" -p "$PG_PORT" \
+            -U "$PG_USER" -d "$PG_BASE" -tAc 'SELECT uuidv7()' >/dev/null 2>&1
+    else
+        return 0
+    fi
+}
+
 verify_db_connections() {
     local ok=1
     say "Проверяю подключения к БД..."
@@ -1056,6 +1074,11 @@ verify_db_connections() {
         fi
     else
         say "psql не установлен: PostgreSQL проверен только по TCP. Убедитесь, что база $PG_BASE уже создана; подключение проверит сам сервер при первом деплое."
+    fi
+
+    if [[ "$ok" -eq 1 ]] && ! postgres_supports_uuidv7; then
+        warn "PostgreSQL не поддерживает uuidv7(). Проекту нужен PostgreSQL 18+; миграции приложения не применятся."
+        ok=0
     fi
 
     if MYSQL_PWD="$MY_PASS" mysql --connect-timeout=5 --protocol=TCP \
@@ -1286,6 +1309,7 @@ EOF
 
 install_units_and_script() {
     install -m 755 "$SCRIPT_DIR/checkme-deploy.sh" "$APP_DIR/bin/checkme-deploy.sh"
+    install -m 755 "$SCRIPT_DIR/checkme-wait-db.sh" "$APP_DIR/bin/checkme-wait-db.sh"
 
     local out="$TMP_DIR/units"
     install -d -m 755 "$out"
@@ -1300,6 +1324,9 @@ install_units_and_script() {
 
     sed "s|/opt/checkme|$APP_DIR|g" \
         "$SCRIPT_DIR/checkme-deploy.service" > "$out/checkme-deploy.service"
+    if [[ "$APP_DIR" == /home/* ]]; then
+        sed -i 's|^ProtectHome=true$|ProtectHome=false|' "$out/checkme-deploy.service"
+    fi
     install -m 644 "$out/checkme-deploy.service" /etc/systemd/system/checkme-deploy.service
 
     sed -e "s|^OnCalendar=.*|OnCalendar=*-*-* ${DEPLOY_TIME}:00 ${DEPLOY_TZ}|" \
@@ -1341,11 +1368,11 @@ maybe_first_deploy() {
             warn "Сервис $SERVICE_NAME не активен. Смотрите: journalctl -u $SERVICE_NAME -n 100"
         fi
         code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 \
-            "http://127.0.0.1:${WEB_PORT}/" 2>/dev/null || true)
-        if [[ "$code" =~ ^[0-9]{3}$ && "$code" != "000" ]]; then
-            say "Порт $WEB_PORT отвечает (HTTP $code) — сервер поднялся."
+            "http://127.0.0.1:${WEB_PORT}/health" 2>/dev/null || true)
+        if [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
+            say "Health-check /health отвечает (HTTP $code) — сервер поднялся."
         else
-            warn "Порт $WEB_PORT не отвечает (код ${code:-000}). Смотрите логи."
+            warn "Health-check /health не отвечает (код ${code:-000}). Смотрите логи."
         fi
     else
         warn "Первый деплой завершился с ошибкой."
@@ -1378,7 +1405,7 @@ write_install_report() {
         printf '  логи приложения: sudo journalctl -u %s -f\n' "$SERVICE_NAME"
         printf '  логи деплоя:     sudo journalctl -u checkme-deploy -n 100 --no-pager\n'
         printf '  статус таймера:  systemctl list-timers checkme-deploy.timer\n'
-        printf '\nПримечание: nginx и веб-сервер установщик не устанавливает и не настраивает.\n'
+        printf '\nПримечание: веб-сервер установщик не устанавливает и не настраивает.\n'
         printf 'Сервер слушает порт %s на всех интерфейсах; firewall установщик не настраивает.\n' "$WEB_PORT"
         printf 'Если порт не должен быть доступен снаружи, закройте его в firewall.\n'
         printf 'Статика клиента после деплоя: %s/current/client\n' "$APP_DIR"
@@ -1411,7 +1438,7 @@ print_summary() {
     say "  логи деплоя:     sudo journalctl -u checkme-deploy -n 100 --no-pager"
     say "  таймер:          systemctl list-timers checkme-deploy.timer"
     say ""
-    say "nginx не устанавливался и не настраивался."
+    say "Веб-сервер не устанавливался и не настраивался."
     say "Сервер слушает порт $WEB_PORT на всех интерфейсах; firewall установщик не настраивает — при необходимости закройте порт снаружи."
     say "Статика клиента после деплоя лежит в $APP_DIR/current/client."
     say "Клиент собирается с server_url='/api/', поэтому для UI нужен веб-сервер, который отдаёт статику и проксирует /api/ на 127.0.0.1:$WEB_PORT, либо пересборка клиента."
@@ -1427,7 +1454,7 @@ print_summary() {
 main() {
     say "== Установщик CheckMe CD =="
     say "Настраивает systemd-сервис, таймер и параметры деплоя."
-    say "nginx не устанавливается и не настраивается."
+    say "Веб-сервер не устанавливается и не настраивается."
     require_source_files
     check_root_and_systemd
     check_dependencies
@@ -1436,6 +1463,14 @@ main() {
     trap cleanup_temp EXIT
 
     step "Параметры установки"
+    local old_app_dir=""
+    if [[ -f "$CONFIG_DIR/deploy.env" ]]; then
+        old_app_dir="$(env_get "$CONFIG_DIR/deploy.env" APP_DIR)"
+        if [[ -n "$old_app_dir" ]] && ( validate_app_dir "$old_app_dir" ) >/dev/null 2>&1; then
+            old_app_dir="$(trim "$old_app_dir")"
+            DEFAULT_APP_DIR="${old_app_dir%/}"
+        fi
+    fi
     choose_app_dir
     init_existing_fields
     choose_repo_auth

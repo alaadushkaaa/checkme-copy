@@ -26,6 +26,7 @@ private fun createMainRouter(
     jwtTools: JWTTools,
     contextTools: ContextTools,
 ) = routes(
+    "/health" bind Method.GET to HealthHandler(config),
     AUTH_SEGMENT bind authRouter(
         config = config,
         operations = operations,

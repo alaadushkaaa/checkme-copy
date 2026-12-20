@@ -1,35 +1,23 @@
-# Production-конфиг CheckMe.
-#
-# Скопируй в /opt/checkme/run/app.properties, заполни секреты и сделай:
-#   sudo chown checkme:checkme /opt/checkme/run/app.properties
-#   sudo chmod 600 /opt/checkme/run/app.properties
-#
+# Production-конфиг
 
 auth.generalPass = CHANGE_ME
 auth.secret = CHANGE_ME_LONG_RANDOM_STRING
 auth.salt = CHANGE_ME
 auth.seed = CHANGE_ME
 
-# PostgreSQL — основная БД. Flyway-миграции применяются автоматически
-# при старте приложения, поэтому пользователю нужны права на DDL.
 db.host = 127.0.0.1
 db.port = 5432
 db.base = checkmedb
 db.user = checkme
 db.password = CHANGE_ME
 
-# MariaDB — БД для SQL-проверок. Приложение создаёт и удаляет временные
-# базы и пользователей, поэтому этому пользователю нужны права
-# CREATE / DROP / GRANT (проще всего использовать root на localhost).
+logging.overall = false
+
 check_db.host = 127.0.0.1
 check_db.port = 3306
 check_db.user = checkme
 check_db.password = CHANGE_ME
 check_db.url = jdbc:mariadb://
-
-# HTTP-порт приложения. Наружу его не открываем: снаружи только nginx.
-web.port = 9999
 web.hotReloadTemplates = false
 
-# false — только важные действия, true — подробный debug-лог.
-logging.overall = false
+web.port = 9999

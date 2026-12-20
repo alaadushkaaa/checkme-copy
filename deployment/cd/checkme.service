@@ -18,9 +18,11 @@ WorkingDirectory=/opt/checkme/run
 Environment=HOME=/opt/checkme
 Environment=MYSQL_HISTFILE=/dev/null
 EnvironmentFile=-/etc/checkme/checkme.env
+ExecStartPre=/opt/checkme/bin/checkme-wait-db.sh
 
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/checkme/current/server/checkme-all.jar
 
+TimeoutStartSec=300
 Restart=on-failure
 RestartSec=10
 SuccessExitStatus=143

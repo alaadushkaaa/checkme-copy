@@ -7,7 +7,7 @@
 ### Подготовка СУБД
 1. Запустите сервер PostgreSQL. Рекомендуемый вариант — [контейнер](https://github.com/docker-library/docs/blob/master/postgres/README.md) в docker.
     ```bash
-   docker run -d --name checkmedb -e POSTGRES_PASSWORD=mysecretpassword -p 5432:5432 postgres:16.3
+   docker run -d --name checkmedb -e POSTGRES_PASSWORD=mysecretpassword -p 5432:5432 postgres:18.1
     ```
 2. Создайте на сервере базу данных `checkme`
    ```bash
